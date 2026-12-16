@@ -8,7 +8,7 @@ services:
     security_opt:
       - no-new-privileges:true
     ports:
-      - "${APP_PORT:-3000}:3000"
+      - "${APP_PORT:-8089}:3000"
     env_file:
       - path: .env
         required: false
