@@ -101,7 +101,15 @@ export function AdminDashboard({
   const [creatorMode, setCreatorMode] = useState<"single" | "bulk">("single");
   const [activeTab, setActiveTab] = useState<"clicks" | "links">("clicks");
   const [searchQuery, setSearchQuery] = useState("");
-  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [sseStatus, setSseStatus] = useState<
+    "connecting" | "connected" | "reconnecting"
+  >("connecting");
+  const [latestLiveClick, setLatestLiveClick] = useState<ClickRecord | null>(
+    null
+  );
+  const [highlightedClickId, setHighlightedClickId] = useState<number | null>(
+    null
+  );
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Single form state
@@ -151,12 +159,62 @@ export function AdminDashboard({
   }, []);
 
   useEffect(() => {
-    if (!autoRefresh) return;
-    const interval = setInterval(() => {
-      void refreshData();
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [autoRefresh, refreshData]);
+    let highlightTimeout: ReturnType<typeof setTimeout> | undefined;
+    const eventSource = new EventSource("/api/events");
+
+    eventSource.onopen = () => {
+      setSseStatus("connected");
+    };
+
+    eventSource.onerror = () => {
+      setSseStatus("reconnecting");
+    };
+
+    eventSource.addEventListener("click", (event) => {
+      try {
+        const payload = JSON.parse((event as MessageEvent).data) as {
+          click: ClickRecord;
+          stats: DashboardStats;
+        };
+        if (!payload?.click) return;
+
+        setClicks((prev) => {
+          if (prev.some((c) => c.id === payload.click.id)) return prev;
+          return [payload.click, ...prev].slice(0, 500);
+        });
+
+        if (payload.stats) {
+          setStats(payload.stats);
+        }
+
+        setLinks((prev) =>
+          prev.map((link) =>
+            link.id === payload.click.link_id
+              ? {
+                  ...link,
+                  click_count: Number(link.click_count) + 1,
+                  last_clicked_at: payload.click.clicked_at,
+                }
+              : link
+          )
+        );
+
+        setLatestLiveClick(payload.click);
+        setHighlightedClickId(payload.click.id);
+        if (highlightTimeout) clearTimeout(highlightTimeout);
+        highlightTimeout = setTimeout(() => {
+          setHighlightedClickId(null);
+        }, 6000);
+      } catch {
+        // Ignore malformed SSE message
+      }
+    });
+
+    return () => {
+      if (highlightTimeout) clearTimeout(highlightTimeout);
+      eventSource.close();
+    };
+  }, []);
 
   const buildFullUrl = useCallback(
     (slug: string) => `${origin}/${slug}`,
@@ -380,15 +438,27 @@ export function AdminDashboard({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-300 hover:border-zinc-700">
-              <input
-                type="checkbox"
-                checked={autoRefresh}
-                onChange={(e) => setAutoRefresh(e.target.checked)}
-                className="accent-red-500"
+            <div
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${
+                sseStatus === "connected"
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                  : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+              }`}
+              title="Conexión Server-Sent Events activa para recibir aperturas al instante"
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  sseStatus === "connected"
+                    ? "animate-pulse bg-emerald-400"
+                    : "bg-amber-400"
+                }`}
               />
-              Auto-actualizar (5s)
-            </label>
+              {sseStatus === "connected"
+                ? "En vivo (SSE)"
+                : sseStatus === "connecting"
+                  ? "Conectando..."
+                  : "Reconectando..."}
+            </div>
 
             <button
               type="button"
@@ -416,6 +486,34 @@ export function AdminDashboard({
       </header>
 
       <main className="mx-auto max-w-6xl space-y-8 px-6 py-8">
+        {latestLiveClick && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-950/30 px-4 py-3 text-xs text-red-100">
+            <div className="flex items-center gap-2.5">
+              <span className="h-2.5 w-2.5 animate-ping rounded-full bg-red-400" />
+              <span>
+                <strong className="font-semibold text-white">
+                  ¡Nueva apertura en vivo!
+                </strong>{" "}
+                {latestLiveClick.recipient_name
+                  ? `${latestLiveClick.recipient_name} (${latestLiveClick.recipient_email})`
+                  : latestLiveClick.recipient_email}{" "}
+                abrió{" "}
+                <code className="rounded bg-red-950/80 px-1.5 py-0.5 text-red-200">
+                  /{latestLiveClick.slug}
+                </code>{" "}
+                desde {latestLiveClick.browser} · {latestLiveClick.device}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLatestLiveClick(null)}
+              className="text-red-300 hover:text-white"
+            >
+              Cerrar
+            </button>
+          </div>
+        )}
+
         {/* KPIs */}
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
@@ -490,9 +588,9 @@ export function AdminDashboard({
                 Personalizador de links
               </h2>
               <p className="text-xs text-zinc-400">
-                Cada link queda vinculado a un correo y siempre muestra la vista{" "}
+                Cada link queda vinculado a un correo y muestra un{" "}
                 <span className="font-medium text-red-300">
-                  &ldquo;Perdiste el test&rdquo;
+                  mensaje aleatorio de concientización
                 </span>
                 .
               </p>
@@ -847,11 +945,24 @@ export function AdminDashboard({
                   </thead>
                   <tbody className="divide-y divide-zinc-800/70">
                     {filteredClicks.map((click) => (
-                      <tr key={click.id} className="hover:bg-zinc-800/30">
-                        <td className="py-3.5 pr-4 whitespace-nowrap font-mono text-zinc-300">
+                      <tr
+                        key={click.id}
+                        className={`transition-colors hover:bg-zinc-800/30 ${
+                          highlightedClickId === click.id
+                            ? "bg-red-500/15"
+                            : ""
+                        }`}
+                      >
+                        <td
+                          suppressHydrationWarning
+                          className="py-3.5 pr-4 whitespace-nowrap font-mono text-zinc-300"
+                        >
                           {formatDateOnly(click.clicked_at)}
                         </td>
-                        <td className="py-3.5 pr-4 whitespace-nowrap font-mono text-zinc-300">
+                        <td
+                          suppressHydrationWarning
+                          className="py-3.5 pr-4 whitespace-nowrap font-mono text-zinc-300"
+                        >
                           {formatTimeOnly(click.clicked_at)}
                         </td>
                         <td className="py-3.5 pr-4">
@@ -942,7 +1053,10 @@ export function AdminDashboard({
                           <td className="py-3.5 pr-4 text-zinc-400">
                             {link.campaign || "—"}
                           </td>
-                          <td className="py-3.5 pr-4 whitespace-nowrap text-zinc-400">
+                          <td
+                            suppressHydrationWarning
+                            className="py-3.5 pr-4 whitespace-nowrap text-zinc-400"
+                          >
                             {formatDateTime(link.last_clicked_at)}
                           </td>
                           <td className="py-3.5 text-right">

@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { FailedTestView } from "@/components/FailedTestView";
-import { getLinkBySlug, recordClick } from "@/lib/db";
+import { getDashboardStats, getLinkBySlug, recordClick } from "@/lib/db";
+import { emitClickEvent } from "@/lib/events";
 import {
   extractClientIp,
   normalizeSlug,
@@ -41,7 +42,7 @@ export default async function PersonalizedLinkPage({
         const { browser, device } = parseUserAgentDetails(userAgent);
         const deviceSummary = `${browser} · ${device}`;
 
-        recordClick({
+        const inserted = recordClick({
           linkId: link.id,
           ipAddress,
           userAgent,
@@ -49,6 +50,25 @@ export default async function PersonalizedLinkPage({
           device,
           deviceSummary,
           referer,
+        });
+
+        emitClickEvent({
+          click: {
+            id: inserted.id,
+            link_id: link.id,
+            slug: link.slug,
+            recipient_name: link.recipient_name,
+            recipient_email: link.recipient_email,
+            campaign: link.campaign,
+            clicked_at: inserted.clicked_at,
+            ip_address: ipAddress,
+            user_agent: userAgent,
+            browser,
+            device,
+            device_summary: deviceSummary,
+            referer,
+          },
+          stats: getDashboardStats(),
         });
       }
     }

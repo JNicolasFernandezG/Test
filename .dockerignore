@@ -1,0 +1,15 @@
+.git
+.gitignore
+.github
+.next
+node_modules
+data
+*.db
+*.db-shm
+*.db-wal
+*.tsbuildinfo
+.env
+.env.*
+README.md
+docker-compose*.yml
+Dockerfile

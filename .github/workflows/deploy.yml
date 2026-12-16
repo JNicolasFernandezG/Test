@@ -1,0 +1,58 @@
+name: Deploy Production
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Linux Server
+    runs-on: self-hosted
+
+    steps:
+      - name: Pull latest code and deploy with Docker Compose
+        shell: bash
+        env:
+          PROJECT_DIR: /home/serverportable/Documentos/test/Test
+          DOCKER_BUILDKIT: "1"
+          ENV_PROD: ${{ secrets.ENV_PROD }}
+        run: |
+          set -euo pipefail
+
+          if [ ! -d "$PROJECT_DIR" ]; then
+            echo "Error: el directorio $PROJECT_DIR no existe en el servidor." >&2
+            exit 1
+          fi
+
+          if [ -z "${ENV_PROD:-}" ]; then
+            echo "Error: el secreto ENV_PROD está vacío o no fue configurado en GitHub." >&2
+            exit 1
+          fi
+
+          cd "$PROJECT_DIR"
+
+          echo "==> Actualizando código desde origin/main..."
+          git fetch origin main
+          git reset --hard origin/main
+
+          echo "==> Creando archivo .env temporal con permisos restringidos..."
+          trap 'rm -f .env' EXIT
+          (
+            umask 077
+            printf '%s\n' "$ENV_PROD" > .env
+          )
+          chmod 600 .env
+
+          echo "==> Construyendo y levantando contenedores con Docker Compose..."
+          docker compose up -d --build --remove-orphans
+
+          echo "==> Limpiando imágenes obsoletas..."
+          docker image prune -f
+
+          echo "==> Despliegue completado correctamente."

@@ -52,6 +52,8 @@ function initDatabase(): DatabaseSync {
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
+    PRAGMA cache_size = -4000;
+    PRAGMA busy_timeout = 5000;
 
     CREATE TABLE IF NOT EXISTS links (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -201,7 +203,7 @@ export function recordClick(input: {
   device: string;
   deviceSummary: string;
   referer: string;
-}): number {
+}): { id: number; clicked_at: string } {
   const db = getDb();
   const now = new Date().toISOString();
   const stmt = db.prepare(`
@@ -218,7 +220,7 @@ export function recordClick(input: {
     input.deviceSummary,
     input.referer
   );
-  return Number(result.lastInsertRowid);
+  return { id: Number(result.lastInsertRowid), clicked_at: now };
 }
 
 export function listClicks(limit = 500): ClickRecord[] {
