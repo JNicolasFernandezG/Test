@@ -350,6 +350,8 @@ export function AdminDashboard({
       "Correo",
       "Link",
       "IP",
+      "Equipo (Hostname)",
+      "ID Perfil",
       "Navegador",
       "Dispositivo",
       "Campaña",
@@ -362,6 +364,8 @@ export function AdminDashboard({
       c.recipient_email,
       buildFullUrl(c.slug),
       c.ip_address,
+      c.hostname || "",
+      c.profile_id || "",
       c.browser || "Desconocido",
       c.device || "Desconocido",
       c.campaign,
@@ -397,6 +401,8 @@ export function AdminDashboard({
         c.slug.toLowerCase().includes(normalizedQuery) ||
         c.campaign.toLowerCase().includes(normalizedQuery) ||
         c.ip_address.toLowerCase().includes(normalizedQuery) ||
+        c.hostname.toLowerCase().includes(normalizedQuery) ||
+        c.profile_id.toLowerCase().includes(normalizedQuery) ||
         c.browser.toLowerCase().includes(normalizedQuery) ||
         c.device.toLowerCase().includes(normalizedQuery)
     );
@@ -502,6 +508,12 @@ export function AdminDashboard({
                   /{latestLiveClick.slug}
                 </code>{" "}
                 desde {latestLiveClick.browser} · {latestLiveClick.device}
+                {latestLiveClick.hostname
+                  ? ` · ${latestLiveClick.hostname}`
+                  : ""}
+                {latestLiveClick.profile_id
+                  ? ` (${latestLiveClick.profile_id})`
+                  : ""}
               </span>
             </div>
             <button
@@ -931,14 +943,15 @@ export function AdminDashboard({
                     : "No hay aperturas que coincidan con tu búsqueda."}
                 </div>
               ) : (
-                <table className="w-full min-w-[820px] text-left text-xs">
+                <table className="w-full min-w-[920px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-zinc-800 text-[11px] uppercase tracking-wider text-zinc-400">
                       <th className="py-3 pr-4">Fecha</th>
                       <th className="py-3 pr-4">Hora</th>
                       <th className="py-3 pr-4">Nombre y correo</th>
                       <th className="py-3 pr-4">Link abierto</th>
-                      <th className="py-3 pr-4">IP</th>
+                      <th className="py-3 pr-4">IP / Equipo</th>
+                      <th className="py-3 pr-4">Perfil</th>
                       <th className="py-3 pr-4">Navegador</th>
                       <th className="py-3">Dispositivo</th>
                     </tr>
@@ -978,8 +991,24 @@ export function AdminDashboard({
                             /{click.slug}
                           </code>
                         </td>
-                        <td className="py-3.5 pr-4 font-mono text-zinc-400">
-                          {click.ip_address}
+                        <td className="py-3.5 pr-4">
+                          <div className="font-mono text-zinc-300">
+                            {click.ip_address}
+                          </div>
+                          {click.hostname && (
+                            <div className="text-[11px] text-emerald-400">
+                              {click.hostname}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          {click.profile_id ? (
+                            <code className="rounded border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[11px] text-amber-300">
+                              {click.profile_id}
+                            </code>
+                          ) : (
+                            <span className="text-zinc-500">—</span>
+                          )}
                         </td>
                         <td
                           className="py-3.5 pr-4 text-zinc-200"

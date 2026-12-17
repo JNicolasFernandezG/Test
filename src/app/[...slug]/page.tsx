@@ -6,6 +6,7 @@ import {
   extractClientIp,
   normalizeSlug,
   parseUserAgentDetails,
+  resolveHostname,
 } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -39,12 +40,16 @@ export default async function PersonalizedLinkPage({
         const userAgent = reqHeaders.get("user-agent") ?? "";
         const referer = reqHeaders.get("referer") ?? "";
         const ipAddress = extractClientIp(reqHeaders);
+        const profileId = reqHeaders.get("x-profile-id") ?? "";
+        const hostname = await resolveHostname(ipAddress);
         const { browser, device } = parseUserAgentDetails(userAgent);
         const deviceSummary = `${browser} · ${device}`;
 
         const inserted = recordClick({
           linkId: link.id,
           ipAddress,
+          hostname,
+          profileId,
           userAgent,
           browser,
           device,
@@ -62,6 +67,8 @@ export default async function PersonalizedLinkPage({
             campaign: link.campaign,
             clicked_at: inserted.clicked_at,
             ip_address: ipAddress,
+            hostname,
+            profile_id: profileId,
             user_agent: userAgent,
             browser,
             device,

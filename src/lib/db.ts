@@ -25,6 +25,8 @@ export interface ClickRecord {
   campaign: string;
   clicked_at: string;
   ip_address: string;
+  hostname: string;
+  profile_id: string;
   user_agent: string;
   browser: string;
   device: string;
@@ -69,6 +71,8 @@ function initDatabase(): DatabaseSync {
       link_id INTEGER NOT NULL,
       clicked_at TEXT NOT NULL,
       ip_address TEXT NOT NULL DEFAULT 'Desconocida',
+      hostname TEXT NOT NULL DEFAULT '',
+      profile_id TEXT NOT NULL DEFAULT '',
       user_agent TEXT NOT NULL DEFAULT '',
       browser TEXT NOT NULL DEFAULT '',
       device TEXT NOT NULL DEFAULT '',
@@ -94,6 +98,12 @@ function initDatabase(): DatabaseSync {
   }
   if (!existingCols.has("device")) {
     db.exec(`ALTER TABLE clicks ADD COLUMN device TEXT NOT NULL DEFAULT ''`);
+  }
+  if (!existingCols.has("hostname")) {
+    db.exec(`ALTER TABLE clicks ADD COLUMN hostname TEXT NOT NULL DEFAULT ''`);
+  }
+  if (!existingCols.has("profile_id")) {
+    db.exec(`ALTER TABLE clicks ADD COLUMN profile_id TEXT NOT NULL DEFAULT ''`);
   }
 
   return db;
@@ -198,6 +208,8 @@ export function deleteLink(id: number): boolean {
 export function recordClick(input: {
   linkId: number;
   ipAddress: string;
+  hostname: string;
+  profileId: string;
   userAgent: string;
   browser: string;
   device: string;
@@ -207,13 +219,15 @@ export function recordClick(input: {
   const db = getDb();
   const now = new Date().toISOString();
   const stmt = db.prepare(`
-    INSERT INTO clicks (link_id, clicked_at, ip_address, user_agent, browser, device, device_summary, referer)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO clicks (link_id, clicked_at, ip_address, hostname, profile_id, user_agent, browser, device, device_summary, referer)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const result = stmt.run(
     input.linkId,
     now,
     input.ipAddress,
+    input.hostname,
+    input.profileId,
     input.userAgent,
     input.browser,
     input.device,
@@ -235,6 +249,8 @@ export function listClicks(limit = 500): ClickRecord[] {
       l.campaign,
       c.clicked_at,
       c.ip_address,
+      c.hostname,
+      c.profile_id,
       c.user_agent,
       c.browser,
       c.device,
@@ -255,6 +271,8 @@ export function listClicks(limit = 500): ClickRecord[] {
     campaign: String(row.campaign ?? ""),
     clicked_at: String(row.clicked_at),
     ip_address: String(row.ip_address ?? ""),
+    hostname: String(row.hostname ?? ""),
+    profile_id: String(row.profile_id ?? ""),
     user_agent: String(row.user_agent ?? ""),
     browser: String(row.browser ?? ""),
     device: String(row.device ?? ""),

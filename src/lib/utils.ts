@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import dns from "node:dns/promises";
+import net from "node:net";
 
 const RESERVED_SEGMENTS = new Set([
   "admin",
@@ -106,4 +108,29 @@ export function extractClientIp(headers: Headers): string {
   const realIp = headers.get("x-real-ip")?.trim();
   if (realIp) return realIp;
   return "127.0.0.1 (local)";
+}
+
+export async function resolveHostname(
+  rawIp: string,
+  timeoutMs = 400
+): Promise<string> {
+  const ip = rawIp.replace(/^::ffff:/i, "").trim();
+  if (!ip || !net.isIP(ip) || ip === "127.0.0.1" || ip === "::1") {
+    return "";
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const hostnames = await Promise.race<string[]>([
+      dns.reverse(ip),
+      new Promise<string[]>((resolve) => {
+        timer = setTimeout(() => resolve([]), timeoutMs);
+      }),
+    ]);
+    return hostnames[0] ?? "";
+  } catch {
+    return "";
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
