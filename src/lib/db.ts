@@ -205,7 +205,7 @@ export function deleteLink(id: number): boolean {
   return Number(result.changes) > 0;
 }
 
-export function recordClick(input: {
+export function recordClickOnce(input: {
   linkId: number;
   ipAddress: string;
   hostname: string;
@@ -215,12 +215,13 @@ export function recordClick(input: {
   device: string;
   deviceSummary: string;
   referer: string;
-}): { id: number; clicked_at: string } {
+}): { inserted: boolean; id: number; clicked_at: string } {
   const db = getDb();
   const now = new Date().toISOString();
   const stmt = db.prepare(`
     INSERT INTO clicks (link_id, clicked_at, ip_address, hostname, profile_id, user_agent, browser, device, device_summary, referer)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    WHERE NOT EXISTS (SELECT 1 FROM clicks WHERE link_id = ?)
   `);
   const result = stmt.run(
     input.linkId,
@@ -232,9 +233,14 @@ export function recordClick(input: {
     input.browser,
     input.device,
     input.deviceSummary,
-    input.referer
+    input.referer,
+    input.linkId
   );
-  return { id: Number(result.lastInsertRowid), clicked_at: now };
+  return {
+    inserted: Number(result.changes) > 0,
+    id: Number(result.lastInsertRowid),
+    clicked_at: now,
+  };
 }
 
 export function listClicks(limit = 500): ClickRecord[] {

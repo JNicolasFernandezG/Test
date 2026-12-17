@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { FailedTestView } from "@/components/FailedTestView";
-import { getDashboardStats, getLinkBySlug, recordClick } from "@/lib/db";
+import { getDashboardStats, getLinkBySlug, recordClickOnce } from "@/lib/db";
 import { emitClickEvent } from "@/lib/events";
 import {
   extractClientIp,
@@ -45,7 +45,7 @@ export default async function PersonalizedLinkPage({
         const { browser, device } = parseUserAgentDetails(userAgent);
         const deviceSummary = `${browser} · ${device}`;
 
-        const inserted = recordClick({
+        const result = recordClickOnce({
           linkId: link.id,
           ipAddress,
           hostname,
@@ -57,26 +57,28 @@ export default async function PersonalizedLinkPage({
           referer,
         });
 
-        emitClickEvent({
-          click: {
-            id: inserted.id,
-            link_id: link.id,
-            slug: link.slug,
-            recipient_name: link.recipient_name,
-            recipient_email: link.recipient_email,
-            campaign: link.campaign,
-            clicked_at: inserted.clicked_at,
-            ip_address: ipAddress,
-            hostname,
-            profile_id: profileId,
-            user_agent: userAgent,
-            browser,
-            device,
-            device_summary: deviceSummary,
-            referer,
-          },
-          stats: getDashboardStats(),
-        });
+        if (result.inserted) {
+          emitClickEvent({
+            click: {
+              id: result.id,
+              link_id: link.id,
+              slug: link.slug,
+              recipient_name: link.recipient_name,
+              recipient_email: link.recipient_email,
+              campaign: link.campaign,
+              clicked_at: result.clicked_at,
+              ip_address: ipAddress,
+              hostname,
+              profile_id: profileId,
+              user_agent: userAgent,
+              browser,
+              device,
+              device_summary: deviceSummary,
+              referer,
+            },
+            stats: getDashboardStats(),
+          });
+        }
       }
     }
   }

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Check,
   Copy,
-  Download,
   ExternalLink,
   Link2,
   Mail,
@@ -342,54 +341,6 @@ export function AdminDashboard({
     }
   }
 
-  function handleExportCsv() {
-    const header = [
-      "Fecha",
-      "Hora",
-      "Nombre",
-      "Correo",
-      "Link",
-      "IP",
-      "Equipo (Hostname)",
-      "ID Perfil",
-      "Navegador",
-      "Dispositivo",
-      "Campaña",
-      "Referer",
-    ];
-    const rows = clicks.map((c) => [
-      formatDateOnly(c.clicked_at),
-      formatTimeOnly(c.clicked_at),
-      c.recipient_name,
-      c.recipient_email,
-      buildFullUrl(c.slug),
-      c.ip_address,
-      c.hostname || "",
-      c.profile_id || "",
-      c.browser || "Desconocido",
-      c.device || "Desconocido",
-      c.campaign,
-      c.referer,
-    ]);
-
-    const escapeCell = (val: string) =>
-      `"${String(val ?? "").replace(/"/g, '""')}"`;
-
-    const csv = [header, ...rows]
-      .map((row) => row.map(escapeCell).join(","))
-      .join("\n");
-
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `reporte-aperturas-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredClicks = useMemo(() => {
@@ -476,16 +427,6 @@ export function AdminDashboard({
                 className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
               />
               Actualizar
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={clicks.length === 0}
-              className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 disabled:opacity-40"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Exportar CSV
             </button>
           </div>
         </div>
@@ -579,7 +520,7 @@ export function AdminDashboard({
           <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
             <div className="flex items-center justify-between text-zinc-400">
               <span className="text-xs font-medium uppercase tracking-wider">
-                Total de clics
+                Aperturas registradas
               </span>
               <MousePointerClick className="h-4 w-4 text-zinc-500" />
             </div>
@@ -587,7 +528,7 @@ export function AdminDashboard({
               {stats.totalClicks}
             </p>
             <p className="mt-1 text-xs text-zinc-500">
-              Incluye aperturas repetidas
+              1 registro único por link enviado
             </p>
           </div>
         </section>
@@ -1071,7 +1012,7 @@ export function AdminDashboard({
                           <td className="py-3.5 pr-4">
                             {opened ? (
                               <span className="inline-flex items-center rounded-full border border-red-500/30 bg-red-500/15 px-2.5 py-0.5 text-[11px] font-medium text-red-300">
-                                Abierto ({link.click_count})
+                                Abierto
                               </span>
                             ) : (
                               <span className="inline-flex items-center rounded-full border border-zinc-700 bg-zinc-800/70 px-2.5 py-0.5 text-[11px] font-medium text-zinc-400">
